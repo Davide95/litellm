@@ -673,6 +673,7 @@ _GEMINI_ROW_FLAGS: Final = (
     "gemini_requires_thought_signature",
     "gemini_uses_v1alpha_api",
     "gemini_supports_response_json_schema",
+    "gemini_include_thoughts_by_default",
 )
 
 

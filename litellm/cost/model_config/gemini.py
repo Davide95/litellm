@@ -13,6 +13,7 @@ class GeminiChatModelCostMapConfig(ChatModelCostMapConfig):
     the row wrote, so a row that writes `null` stays unset and a reader can prefer the row's flat value.
     """
 
+    include_thoughts_by_default: StrictBool | None = None
     max_image_size: Literal["512", "1K", "2K", "4K", "8K"] | None = None
     requires_thought_signature: StrictBool | None = None
     supports_continuation: StrictBool | None = None

@@ -14492,6 +14492,74 @@ def test_streaming_usage_reads_cache_creation_tokens_recorded_on_logging_obj():
     assert chunk.usage.cache_creation_input_tokens == 1280
 
 
+_CYBER_ROWS: Final = (
+    "gemini-3.8-flash-cyber",
+    "vertex_ai/gemini-3.8-flash-cyber",
+    "vertex_ai/gemini-4-argon-cyber-permissive",
+    "vertex_ai/gemini-4-carbon-cyber-permissive",
+    "vertex_ai/gemini-4-neon-cyber-permissive",
+    "vertex_ai/gemini-helium-cyber-permissive",
+)
+
+
+@pytest.mark.usefixtures("local_model_cost_map")
+@pytest.mark.parametrize("row", _CYBER_ROWS)
+@pytest.mark.parametrize(
+    "thinking_params",
+    [
+        pytest.param({"reasoning_effort": "medium"}, id="reasoning_effort"),
+        pytest.param({"thinking": {"type": "enabled", "budget_tokens": 2048}}, id="thinking"),
+    ],
+)
+def test_gemini_cyber_rows_leave_thought_summaries_out_by_default(
+    row: str, thinking_params: Mapping[str, object]
+) -> None:
+    provider, _, model = row.partition("/")
+    if not model:
+        provider, model = "gemini", row
+
+    mapped: Final = _gemini_config("vertex" if provider == "vertex_ai" else "studio").map_openai_params(
+        non_default_params=dict(thinking_params),
+        optional_params={},
+        model=model,
+        drop_params=False,
+    )
+
+    assert mapped["thinkingConfig"]["includeThoughts"] is False
+
+
+@pytest.mark.usefixtures("local_model_cost_map")
+def test_gemini_cyber_row_default_yields_to_an_explicit_summary_ask() -> None:
+    mapped: Final = _gemini_config("studio").map_openai_params(
+        non_default_params={"reasoning_effort": {"effort": "medium", "summary": "auto"}},
+        optional_params={},
+        model="gemini-3.8-flash-cyber",
+        drop_params=False,
+    )
+
+    assert mapped["thinkingConfig"] == {"thinkingLevel": "medium", "includeThoughts": True}
+
+
+@pytest.mark.usefixtures("local_model_cost_map")
+def test_removing_an_undeclared_thinking_level_keeps_a_cyber_rows_thought_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    row: Final = "gemini-3.8-flash-cyber"
+    key: Final = f"gemini/{row}"
+    monkeypatch.setitem(
+        litellm.model_cost, key, {**litellm.model_cost[row], "reasoning_effort_levels": ["high"]}
+    )
+
+    mapped: Final = GoogleAIStudioGeminiConfig().map_openai_params(
+        non_default_params={"reasoning_effort": "low"},
+        optional_params={},
+        model=row,
+        drop_params=True,
+    )
+
+    assert mapped["thinkingConfig"] == {"includeThoughts": False}
+
+
 THOUGHT_SUMMARY_REQUESTS: Final = (
     pytest.param("gemini-2.5-flash", {"reasoning_effort": "minimal"}, id="budget-minimal"),
     pytest.param("gemini-2.5-flash", {"reasoning_effort": "low"}, id="budget-low"),

@@ -85,6 +85,7 @@ attributes! {
     gemini_audio_only_live: bool,
     /// What a Gemini model does on every API that serves it.
     gemini_chat_model_config: GeminiChatModelCostMapConfig,
+    gemini_include_thoughts_by_default: bool,
     /// Largest `imageSize` tier the model generates. A row without it tops out at 4K.
     gemini_max_image_size: GeminiImageSize,
     gemini_native_audio: bool,
@@ -244,6 +245,7 @@ macro_rules! provider_config {
 chat_model_config! {
     /// A row's `gemini_chat_model_config`. An absent key leaves that behavior to the row's flat field or the model name.
     GeminiChatModelCostMapConfig {
+        include_thoughts_by_default: bool,
         max_image_size: GeminiImageSize,
         requires_thought_signature: bool,
         supports_continuation: bool,
@@ -728,6 +730,8 @@ mod tests {
     #[case::bedrock_unsigned_reasoning_replay_in_provider_config("bedrock_provider_config", json!({"supports_converse_unsigned_reasoning_replay": true}), true)]
     #[case::gemini_thinking_level("gemini_uses_thinking_level", json!(false), true)]
     #[case::gemini_thinking_level_not_a_flag("gemini_uses_thinking_level", json!("yes"), false)]
+    #[case::gemini_include_thoughts_by_default("gemini_include_thoughts_by_default", json!(false), true)]
+    #[case::gemini_include_thoughts_by_default_not_a_flag("gemini_include_thoughts_by_default", json!("yes"), false)]
     #[case::gemini_media_resolution("gemini_supports_media_resolution", json!(false), true)]
     #[case::gemini_media_resolution_not_a_flag("gemini_supports_media_resolution", json!("yes"), false)]
     #[case::gemini_global_media_resolution("gemini_supports_global_media_resolution", json!(true), true)]
@@ -796,6 +800,7 @@ mod tests {
     #[case::bedrock_provider_config_guardrail_price_not_a_table("bedrock_provider_config", json!({"guardrail_cost_per_unit": 0.00015}), false)]
     #[case::openai_provider_config_bedrock_key("openai_provider_config", json!({"use_openai_responses_path": true}), false)]
     #[case::gemini_chat_model_config("gemini_chat_model_config", json!({"supports_image_size": true, "uses_thinking_level": false}), true)]
+    #[case::gemini_chat_model_config_include_thoughts_by_default("gemini_chat_model_config", json!({"include_thoughts_by_default": false}), true)]
     #[case::gemini_chat_model_config_max_image_size("gemini_chat_model_config", json!({"max_image_size": "8K"}), true)]
     #[case::gemini_chat_model_config_max_image_size_unknown_tier("gemini_chat_model_config", json!({"max_image_size": "8k"}), false)]
     #[case::gemini_chat_model_config_realtime_key("gemini_chat_model_config", json!({"native_audio": true}), false)]

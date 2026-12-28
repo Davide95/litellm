@@ -23,6 +23,7 @@ from litellm.constants import DEFAULT_MAX_RECURSE_DEPTH
 from litellm.cost.row_configs import with_row_configs
 from litellm.exceptions import UnsupportedParamsError
 from litellm.litellm_core_utils import model_cost_table
+from litellm.litellm_core_utils.core_helpers import normalize_drop_params
 from litellm.litellm_core_utils.fallback_generalizations import match_fill_missing_generalizations
 from litellm.litellm_core_utils.model_cost_table import AliasedCostEntry
 from litellm.litellm_core_utils.prompt_templates.common_utils import unpack_defs
@@ -171,6 +172,7 @@ GeminiRowFlag: TypeAlias = Literal[
     "gemini_requires_thought_signature",
     "gemini_uses_v1alpha_api",
     "gemini_supports_response_json_schema",
+    "gemini_include_thoughts_by_default",
 ]
 
 
@@ -193,6 +195,8 @@ def gemini_row_flag(model: str, key: GeminiRowFlag, *, custom_llm_provider: str 
         return flag
     if key == "gemini_supports_response_json_schema":
         return _name_takes_response_json_schema(model)
+    if key == "gemini_include_thoughts_by_default":
+        return normalize_drop_params(litellm.gemini_include_thoughts_default) is not False
 
     from .gemini.vertex_and_google_ai_studio_gemini import VertexGeminiConfig
 

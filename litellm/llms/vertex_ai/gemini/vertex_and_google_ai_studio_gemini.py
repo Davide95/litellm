@@ -2061,9 +2061,15 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
         return True
 
     @staticmethod
-    def _include_thoughts(requested: bool | None) -> bool:
+    def _include_thoughts(
+        requested: bool | None,
+        model: str | None = None,
+        custom_llm_provider: str | None = None,
+    ) -> bool:
         if requested is not None:
             return requested
+        if model is not None:
+            return gemini_row_flag(model, "gemini_include_thoughts_by_default", custom_llm_provider=custom_llm_provider)
         return normalize_drop_params(litellm.gemini_include_thoughts_default) is not False
 
     @staticmethod
@@ -2082,16 +2088,21 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
     ) -> GeminiThinkingConfig:
         include_thoughts: Final = VertexGeminiConfig._include_thoughts_requested_by_reasoning_effort(reasoning_effort)
         if gemini_row_flag(model, "gemini_uses_thinking_level", custom_llm_provider=custom_llm_provider):
-            return VertexGeminiConfig._map_reasoning_effort_to_thinking_level(effort, model, include_thoughts)
-        return VertexGeminiConfig._map_reasoning_effort_to_thinking_budget(effort, model, include_thoughts)
+            return VertexGeminiConfig._map_reasoning_effort_to_thinking_level(
+                effort, model, include_thoughts, custom_llm_provider
+            )
+        return VertexGeminiConfig._map_reasoning_effort_to_thinking_budget(
+            effort, model, include_thoughts, custom_llm_provider
+        )
 
     @staticmethod
     def _map_reasoning_effort_to_thinking_budget(
         reasoning_effort: str,
         model: str | None = None,
         include_thoughts: bool | None = None,
+        custom_llm_provider: str | None = None,
     ) -> GeminiThinkingConfig:
-        sends_thoughts: Final = VertexGeminiConfig._include_thoughts(include_thoughts)
+        sends_thoughts: Final = VertexGeminiConfig._include_thoughts(include_thoughts, model, custom_llm_provider)
         if reasoning_effort == "minimal":
             # Use model-specific minimum thinking budget or fallback
             # Check for exact matches first, then partial matches
@@ -2160,6 +2171,7 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
         reasoning_effort: str,
         model: str | None = None,
         include_thoughts: bool | None = None,
+        custom_llm_provider: str | None = None,
     ) -> GeminiThinkingConfig:
         """
         Map reasoning_effort to thinking_level for Gemini 3+ models.
@@ -2171,7 +2183,7 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
             GeminiThinkingConfig with thinkingLevel and includeThoughts
         """
         supports_minimal: Final = bool(model) and VertexGeminiConfig._supports_minimal_thinking_level(model)
-        sends_thoughts: Final = VertexGeminiConfig._include_thoughts(include_thoughts)
+        sends_thoughts: Final = VertexGeminiConfig._include_thoughts(include_thoughts, model, custom_llm_provider)
         if reasoning_effort == "minimal":
             if supports_minimal:
                 return {"thinkingLevel": "minimal", "includeThoughts": sends_thoughts}
@@ -2234,7 +2246,9 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
         thinking_enabled: Final = thinking_param.get("type") == "enabled"
         thinking_budget: Final = thinking_param.get("budget_tokens")
         asks_for_thoughts: Final = VertexGeminiConfig._thinking_asks_for_thoughts(thinking_param)
-        sends_thoughts: Final = VertexGeminiConfig._include_thoughts(True if asks_for_thoughts else None)
+        sends_thoughts: Final = VertexGeminiConfig._include_thoughts(
+            True if asks_for_thoughts else None, model, custom_llm_provider
+        )
 
         params: Final[GeminiThinkingConfig] = {}
 
@@ -2436,7 +2450,11 @@ class VertexGeminiConfig(VertexAIBaseConfig, BaseConfig):
             "Google AI Studio does not accept this thinking level for it, so Google's default applies.",
             drop_params_gated=True,
         )
-        return {"includeThoughts": VertexGeminiConfig._include_thoughts(thinking_config.get("includeThoughts"))}
+        return {
+            "includeThoughts": VertexGeminiConfig._include_thoughts(
+                thinking_config.get("includeThoughts"), model, self._route
+            )
+        }
 
     def hosted_mcp_tool_handling(self, model: str) -> HostedMcpToolHandling:
         return "drops"
